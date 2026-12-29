@@ -21,6 +21,8 @@ mill-proguard.jar
 mill-native
 *.mill.orig
 *.mill.rej
+*BoundedBuffer.class
+*Main.class
 
 # Eclipse JDT related files
 .project
