@@ -1,79 +1,54 @@
-import java.io.*;
-import java.util.*;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class Main {
-  static class BoundedBuffer {
-    private final int capacity;
-    private final LinkedList<Integer> list = new LinkedList<>();
-
-    BoundedBuffer(int capacity) {
-      if (capacity <= 0) {
-        throw new IllegalArgumentException("capacity must be positive, got: " + capacity);
-      }
-      this.capacity = capacity;
-    }
-
-    // Store v after the newest item. Block while the buffer is full.
-    void put(int v) throws InterruptedException {
-      synchronized (this) {
-        while (capacity == list.size()) wait();
-        list.add(v);
-        notifyAll();
-      }
-    }
-
-    // Remove and return the oldest item. Block while the buffer is empty.
-    int take() throws InterruptedException {
-      synchronized (this) {
-        while (list.size() == 0) wait();
-        int oldest = list.removeFirst();
-        notifyAll();
-        return oldest;
-      }
-    }
+  static CompletableFuture<String> run(ExecutorService pool, String a, String b) {
+    return CompletableFuture.supplyAsync(
+            () -> {
+              int numA = Integer.parseInt(a);
+              int numB = Integer.parseInt(b);
+              return a + "/" + b + " = " + (numA / numB);
+            },
+            pool)
+        .handle(
+            (result, err) -> {
+              if (err != null) {
+                return a + "/" + b + " failed: " + err.getCause().getClass().getSimpleName();
+              }
+              return result;
+            });
   }
 
   public static void main(String[] args) throws Exception {
     BufferedReader br = new BufferedReader(new InputStreamReader(System.in));
-    int cap = Integer.parseInt(br.readLine().trim());
     int n = Integer.parseInt(br.readLine().trim());
-    String line = br.readLine();
-    int[] items = new int[n];
-    StringTokenizer st = new StringTokenizer(line == null ? "" : line);
-    for (int i = 0; i < n; i++) items[i] = Integer.parseInt(st.nextToken());
+    ExecutorService pool = Executors.newFixedThreadPool(3);
+    List<CompletableFuture<String>> futures = new ArrayList<>();
 
-    BoundedBuffer buf = new BoundedBuffer(cap);
-    int[] taken = new int[n];
-    Thread producer =
-        new Thread(
-            () -> {
-              try {
-                for (int v : items) buf.put(v);
-              } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-              }
-            });
-    Thread consumer =
-        new Thread(
-            () -> {
-              try {
-                for (int i = 0; i < n; i++) taken[i] = buf.take();
-              } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-              }
-            });
-    producer.start();
-    consumer.start();
-    producer.join();
-    consumer.join();
-
-    StringBuilder sb = new StringBuilder("taken:");
-    long sum = 0;
-    for (int v : taken) {
-      sb.append(' ').append(v);
-      sum += v;
+    for (int i = 0; i < n; i++) {
+      String[] t = br.readLine().trim().split(" ");
+      futures.add(run(pool, t[0], t[1]));
     }
-    System.out.println(sb);
-    System.out.println("sum: " + sum);
+
+    CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new)).join();
+
+    int ok = 0, failed = 0;
+    for (CompletableFuture<String> f : futures) {
+      String line = f.join();
+      System.out.println(line);
+      if (line.contains(" failed: ")) {
+        failed++;
+      } else {
+        ok++;
+      }
+    }
+
+    System.out.println("ok=" + ok + " failed=" + failed);
+    pool.shutdown();
   }
 }
