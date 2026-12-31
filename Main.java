@@ -1,80 +1,70 @@
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
-import java.lang.annotation.ElementType;
-import java.lang.annotation.Retention;
-import java.lang.annotation.RetentionPolicy;
-import java.lang.annotation.Target;
-import java.lang.reflect.Field;
-import java.util.Map;
-import java.util.TreeMap;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import java.util.StringTokenizer;
 import java.util.stream.Collectors;
 
-@Retention(RetentionPolicy.RUNTIME)
-@Target(ElementType.TYPE)
-@interface Table {
-  String value();
-}
-
-@Retention(RetentionPolicy.RUNTIME)
-@Target(ElementType.FIELD)
-@interface Column {
-  String value();
-}
-
-@Table("products")
-class Product {
-  @Column("sku")
-  private String sku;
-
-  @Column("title")
-  private String name;
-
-  @Column("price_cents")
-  private int price;
-
-  @Column("in_stock")
-  private boolean inStock;
-
-  Product(String sku, String name, int price, boolean inStock) {
-    this.sku = sku;
-    this.name = name;
-    this.price = price;
-    this.inStock = inStock;
-  }
-}
-
 public class Main {
-  static String insertFor(Object entity) throws Exception {
-    Class<?> clazz = entity.getClass();
-    Table table = clazz.getAnnotation(Table.class);
-    if (table == null) {
-      throw new IllegalArgumentException(clazz.getName() + " is missing @Table");
+  static boolean[] mark(List<List<Integer>> refs, int[] roots) {
+    boolean[] seen = new boolean[refs.size()];
+    Deque<Integer> q = new ArrayDeque<>();
+
+    for (int root : roots) {
+      q.add(root);
+      while (q.size() > 0) {
+        int next = q.pop();
+        if (seen[next]) continue;
+        seen[next] = true;
+        q.addAll(refs.get(next));
+      }
     }
 
-    Map<String, Object> columns = new TreeMap<>();
-    for (Field field : clazz.getDeclaredFields()) {
-      Column column = field.getAnnotation(Column.class);
-      if (column == null) continue;
-      field.setAccessible(true);
-      columns.put(column.value(), field.get(entity));
-    }
-
-    String columnList = String.join(", ", columns.keySet());
-    String valueList =
-        columns.values().stream()
-            .map(v -> v instanceof String s ? "'" + s.replace("'", "''") + "'" : String.valueOf(v))
-            .collect(Collectors.joining(", "));
-
-    return String.format("INSERT INTO %s (%s) VALUES (%s)", table.value(), columnList, valueList);
+    return seen;
   }
 
   public static void main(String[] args) throws Exception {
     BufferedReader br = new BufferedReader(new InputStreamReader(System.in));
-    String sku = br.readLine();
-    String name = br.readLine();
-    int price = Integer.parseInt(br.readLine().trim());
-    boolean inStock = Boolean.parseBoolean(br.readLine().trim());
+    StringTokenizer input = new StringTokenizer(br.readLine());
+    int n = Integer.parseInt(input.nextToken());
+    int m = Integer.parseInt(input.nextToken());
+    int r = Integer.parseInt(input.nextToken());
 
-    System.out.println(insertFor(new Product(sku, name, price, inStock)));
+    List<List<Integer>> refs = new ArrayList<>();
+    for (int i = 0; i < n; i++) {
+      refs.add(new ArrayList<>());
+    }
+
+    for (int i = 0; i < m; i++) {
+      StringTokenizer e = new StringTokenizer(br.readLine());
+      int a = Integer.parseInt(e.nextToken());
+      int b = Integer.parseInt(e.nextToken());
+      refs.get(a).add(b);
+    }
+
+    String rootLine = br.readLine();
+    StringTokenizer rt = new StringTokenizer(rootLine == null ? "" : rootLine);
+    int[] roots = new int[r];
+    for (int i = 0; i < r; i++) {
+      roots[i] = Integer.parseInt(rt.nextToken());
+    }
+
+    boolean[] seen = mark(refs, roots);
+
+    int live = 0;
+    List<Integer> garbage = new ArrayList<>();
+    for (int i = 0; i < n; i++) {
+      if (seen[i]) {
+        live++;
+      } else {
+        garbage.add(i);
+      }
+    }
+
+    System.out.println("live=" + live);
+    System.out.println(
+        "garbage=" + garbage.stream().map(String::valueOf).collect(Collectors.joining(",")));
   }
 }
