@@ -1,70 +1,66 @@
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.StringTokenizer;
 import java.util.stream.Collectors;
 
+abstract class Animal implements Comparable<Animal> {
+  final String name;
+  final int weight;
+
+  Animal(String name, int weight) {
+    this.name = name;
+    this.weight = weight;
+  }
+
+  @Override
+  public int compareTo(Animal other) {
+    int c = Integer.compare(weight, other.weight);
+    return c == 0 ? name.compareTo(other.name) : c;
+  }
+}
+
+class Dog extends Animal {
+  Dog(String name, int weight) {
+    super(name, weight);
+  }
+}
+
 public class Main {
-  static boolean[] mark(List<List<Integer>> refs, int[] roots) {
-    boolean[] seen = new boolean[refs.size()];
-    Deque<Integer> q = new ArrayDeque<>();
+  static <T extends Comparable<? super T>> T maxOf(Collection<? extends T> items) {
+    return Collections.max(items);
+  }
 
-    for (int root : roots) {
-      q.add(root);
-      while (q.size() > 0) {
-        int next = q.pop();
-        if (seen[next]) continue;
-        seen[next] = true;
-        q.addAll(refs.get(next));
-      }
+  static <T> void moveAll(Collection<? extends T> src, Collection<? super T> dst) {
+    for (T s : src) {
+      dst.add(s);
     }
-
-    return seen;
+    src.clear();
   }
 
   public static void main(String[] args) throws Exception {
     BufferedReader br = new BufferedReader(new InputStreamReader(System.in));
-    StringTokenizer input = new StringTokenizer(br.readLine());
-    int n = Integer.parseInt(input.nextToken());
-    int m = Integer.parseInt(input.nextToken());
-    int r = Integer.parseInt(input.nextToken());
+    int n = Integer.parseInt(br.readLine().trim());
 
-    List<List<Integer>> refs = new ArrayList<>();
+    List<Dog> dogs = new ArrayList<>();
     for (int i = 0; i < n; i++) {
-      refs.add(new ArrayList<>());
+      StringTokenizer st = new StringTokenizer(br.readLine());
+      String name = st.nextToken();
+      int weight = Integer.parseInt(st.nextToken());
+      dogs.add(new Dog(name, weight));
     }
 
-    for (int i = 0; i < m; i++) {
-      StringTokenizer e = new StringTokenizer(br.readLine());
-      int a = Integer.parseInt(e.nextToken());
-      int b = Integer.parseInt(e.nextToken());
-      refs.get(a).add(b);
-    }
+    Dog heaviest = maxOf(dogs);
 
-    String rootLine = br.readLine();
-    StringTokenizer rt = new StringTokenizer(rootLine == null ? "" : rootLine);
-    int[] roots = new int[r];
-    for (int i = 0; i < r; i++) {
-      roots[i] = Integer.parseInt(rt.nextToken());
-    }
+    List<Animal> animals = new ArrayList<>();
+    moveAll(dogs, animals);
+    String kennel = animals.stream().map(s -> s.name).collect(Collectors.joining(", "));
 
-    boolean[] seen = mark(refs, roots);
-
-    int live = 0;
-    List<Integer> garbage = new ArrayList<>();
-    for (int i = 0; i < n; i++) {
-      if (seen[i]) {
-        live++;
-      } else {
-        garbage.add(i);
-      }
-    }
-
-    System.out.println("live=" + live);
-    System.out.println(
-        "garbage=" + garbage.stream().map(String::valueOf).collect(Collectors.joining(",")));
+    System.out.println("heaviest: %s (%s)".formatted(heaviest.name, heaviest.weight));
+    System.out.println("kennel: %s".formatted(kennel));
+    System.out.println("source size: %s".formatted(String.valueOf(dogs.size())));
   }
 }
