@@ -1,66 +1,61 @@
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
+import java.util.SortedMap;
 import java.util.StringTokenizer;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 
-abstract class Animal implements Comparable<Animal> {
-  final String name;
-  final int weight;
+class Employee {
+  final String dept, name;
+  final int salary;
 
-  Animal(String name, int weight) {
+  Employee(String dept, String name, int salary) {
+    this.dept = dept;
     this.name = name;
-    this.weight = weight;
-  }
-
-  @Override
-  public int compareTo(Animal other) {
-    int c = Integer.compare(weight, other.weight);
-    return c == 0 ? name.compareTo(other.name) : c;
-  }
-}
-
-class Dog extends Animal {
-  Dog(String name, int weight) {
-    super(name, weight);
+    this.salary = salary;
   }
 }
 
 public class Main {
-  static <T extends Comparable<? super T>> T maxOf(Collection<? extends T> items) {
-    return Collections.max(items);
-  }
+  static SortedMap<String, String> report(List<Employee> employees) {
+    Comparator<Employee> maxBySalary =
+        Comparator.<Employee>comparingInt(e -> e.salary)
+            .thenComparing(e -> e.name, Comparator.reverseOrder());
 
-  static <T> void moveAll(Collection<? extends T> src, Collection<? super T> dst) {
-    for (T s : src) {
-      dst.add(s);
-    }
-    src.clear();
+    return employees.stream()
+        .collect(
+            Collectors.groupingBy(
+                employee -> employee.dept,
+                TreeMap::new,
+                Collectors.teeing(
+                    Collectors.summarizingInt(employee -> employee.salary),
+                    Collectors.maxBy(maxBySalary),
+                    (summary, max) -> {
+                      return "n=%d total=%d avg=%.2f top=%s"
+                          .formatted(
+                              summary.getCount(),
+                              summary.getSum(),
+                              summary.getAverage(),
+                              max.orElseThrow().name);
+                    })));
   }
 
   public static void main(String[] args) throws Exception {
     BufferedReader br = new BufferedReader(new InputStreamReader(System.in));
     int n = Integer.parseInt(br.readLine().trim());
+    List<Employee> employees = new ArrayList<>();
 
-    List<Dog> dogs = new ArrayList<>();
     for (int i = 0; i < n; i++) {
       StringTokenizer st = new StringTokenizer(br.readLine());
+      String dept = st.nextToken();
       String name = st.nextToken();
-      int weight = Integer.parseInt(st.nextToken());
-      dogs.add(new Dog(name, weight));
+      int salary = Integer.parseInt(st.nextToken());
+      employees.add(new Employee(dept, name, salary));
     }
 
-    Dog heaviest = maxOf(dogs);
-
-    List<Animal> animals = new ArrayList<>();
-    moveAll(dogs, animals);
-    String kennel = animals.stream().map(s -> s.name).collect(Collectors.joining(", "));
-
-    System.out.println("heaviest: %s (%s)".formatted(heaviest.name, heaviest.weight));
-    System.out.println("kennel: %s".formatted(kennel));
-    System.out.println("source size: %s".formatted(String.valueOf(dogs.size())));
+    report(employees).forEach((dept, summary) -> System.out.println(dept + ": " + summary));
   }
 }
